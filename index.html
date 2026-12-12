@@ -135,6 +135,10 @@
   footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 28px; }
   .credit { text-align: center; color: var(--muted); font-size: 12px; margin-top: 3.5em; }
   .credit img { width: 75px; height: auto; display: block; margin: 0 auto 6px; }
+  .loginlink { display: inline-block; margin-top: 14px; font-size: 15px; font-weight: 800; color: var(--navy); text-decoration: none;
+    border: 1.5px solid var(--navy); border-radius: 999px; padding: 6px 16px; }
+  .loginlink:hover { background: var(--navy); color: #fff; }
+  .loginlink[hidden] { display: none; }
 
   /* Phones */
   @media (max-width: 760px) {
@@ -187,7 +191,8 @@
     <footer id="footer"></footer>
     <div class="credit">
       <img alt="" src="mascot.png">
-      <div>Code &copy; Corey J. Ruff 2026 &middot; <span title="Page version">v2.1</span></div>
+      <div>Code &copy; Corey J. Ruff 2026 &middot; <span title="Page version">v2.2</span></div>
+      <a class="loginlink" id="loginLink" target="_blank" rel="noopener" hidden>🔒 Coordinator log-in</a>
     </div>
   </main>
 
@@ -324,8 +329,8 @@
     }, 0);
     $('tzNote').textContent = 'Dates shown as mm/dd/yyyy · times ' + d.tzLabel;
     $('closedNote').innerHTML = d.signupsOpen ? '' : '<div class="notice warn">Sign-ups are closed right now. Please check back later or contact the coordinator.</div>';
-    $('footer').innerHTML = (d.contactEmail ? 'Questions? <a href="mailto:' + esc(d.contactEmail) + '">Contact ' + esc(d.coordinator || 'the coordinator') + '</a>' : '') +
-      (d.adminUrl ? '<div style="margin-top:10px"><a href="' + esc(d.adminUrl) + '" target="_blank" rel="noopener" style="color:var(--muted);font-size:12px">Coordinator log-in</a></div>' : '');
+    $('footer').innerHTML = d.contactEmail ? 'Questions? <a href="mailto:' + esc(d.contactEmail) + '">Contact ' + esc(d.coordinator || 'the coordinator') + '</a>' : '';
+    if (d.adminUrl) { $('loginLink').href = d.adminUrl; $('loginLink').hidden = false; }
 
     if (!d.days.length) {
       $('sched').innerHTML = '<div class="loading">No dates have been posted yet. Check back soon!</div>';
