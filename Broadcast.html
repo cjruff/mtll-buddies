@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  body { font: 14px/1.45 Arial, Helvetica, sans-serif; color: #1d1d2b; margin: 0; padding: 4px 6px; }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #2B3187; margin: 16px 0 6px; }
+  h3:first-child { margin-top: 0; }
+  label { display: block; margin: 4px 0; }
+  select, input[type=text], textarea { width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid #c3c6d4; border-radius: 5px; font: inherit; }
+  textarea { min-height: 120px; resize: vertical; }
+  .indent { margin: 4px 0 8px 24px; }
+  .muted { color: #666; font-size: 12px; }
+  .preview { background: #eef0fa; border-radius: 6px; padding: 10px 12px; margin-top: 14px; }
+  .chips button { font: inherit; font-size: 12px; border: 1px solid #c3c6d4; background: #fff; border-radius: 999px; padding: 4px 10px; margin: 0 6px 6px 0; cursor: pointer; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .btn { font: inherit; font-weight: bold; border: 0; border-radius: 5px; padding: 9px 16px; cursor: pointer; background: #2B3187; color: #fff; }
+  .btn.red { background: #D3202A; }
+  .btn[disabled] { background: #bbb; cursor: default; }
+  .ghost { font: inherit; border: 1px solid #c3c6d4; background: #fff; border-radius: 5px; padding: 8px 14px; cursor: pointer; }
+  .err { color: #B01A22; background: #fde8e9; padding: 8px 10px; border-radius: 5px; margin-top: 10px; display: none; }
+  .done { background: #e7f5ec; color: #1e5e3a; padding: 12px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div id="app">Loading…</div>
+<script>
+  var OPT = null;
+  function $(id) { return document.getElementById(id); }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function errMsg(e) { return (e && e.message ? e.message : String(e)).replace(/^(Exception|Error):\s*/, ''); }
+
+  google.script.run.withSuccessHandler(init).withFailureHandler(function (e) { $('app').textContent = errMsg(e); }).getBroadcastOptions();
+
+  function init(o) {
+    OPT = o;
+    var dayOpts = o.days.map(function (d) { return '<option value="' + d.key + '">' + esc(d.label) + ' (' + d.signups + ' sign-ups)</option>'; }).join('');
+    var h =
+      '<h3>Who</h3>' +
+      '<label><input type="radio" name="aud" value="upcoming" checked> Everyone signed up for any upcoming date</label>' +
+      '<label><input type="radio" name="aud" value="date"> Everyone on one date</label>' +
+      '<label><input type="radio" name="aud" value="slot"> One time slot</label>' +
+      '<div class="indent" id="pickers" style="display:none">' +
+        '<select id="day">' + (dayOpts || '<option value="">No upcoming dates</option>') + '</select>' +
+        '<select id="slot" style="margin-top:6px;display:none"></select>' +
+        '<label style="margin-top:8px"><input type="checkbox" id="markCancelled"> Also mark as <b>Cancelled</b> on the sign-up page</label>' +
+      '</div>' +
+      '<h3>How</h3>' +
+      '<label><input type="checkbox" id="chEmail" checked> Email <span class="muted">(' + o.emailQuota + ' emails left today)</span></label>' +
+      '<label><input type="checkbox" id="chSms"' + (o.smsReady ? '' : ' disabled') + '> Text message' +
+        (o.smsReady ? ' <span class="muted">(only people who opted in)</span>' : ' <span class="muted">(not set up yet, see guide)</span>') + '</label>' +
+      '<h3>Message</h3>' +
+      '<div class="chips"><button type="button" onclick="tpl(\'rain\')">Rainout</button><button type="button" onclick="tpl(\'field\')">Field conditions</button><button type="button" onclick="tpl(\'time\')">Time change</button><button type="button" onclick="tpl(\'thanks\')">Thank you</button></div>' +
+      '<input type="text" id="subject" placeholder="Subject (email only)" maxlength="120">' +
+      '<textarea id="message" placeholder="Your message" style="margin-top:6px" maxlength="2000"></textarea>' +
+      '<div class="muted" id="smsLen"></div>' +
+      '<div class="preview" id="preview">…</div>' +
+      '<div class="err" id="err"></div>' +
+      '<div class="actions"><button class="ghost" onclick="google.script.host.close()">Close</button><button class="btn" id="send" onclick="send()">Send</button></div>';
+    $('app').innerHTML = h;
+    Array.prototype.forEach.call(document.getElementsByName('aud'), function (r) { r.addEventListener('change', audChanged); });
+    $('day').addEventListener('change', function () { fillSlots(); refresh(); });
+    $('slot').addEventListener('change', refresh);
+    $('chEmail').addEventListener('change', refresh);
+    $('chSms').addEventListener('change', refresh);
+    $('message').addEventListener('input', function () {
+      var n = $('message').value.length;
+      $('smsLen').textContent = $('chSms').checked ? n + ' characters' + (n > 300 ? ' (long for a text; consider shortening)' : '') : '';
+    });
+    fillSlots();
+    refresh();
+  }
+
+  function audType() { var v = 'upcoming'; Array.prototype.forEach.call(document.getElementsByName('aud'), function (r) { if (r.checked) v = r.value; }); return v; }
+  function currentDay() { var k = $('day').value; return OPT.days.filter(function (d) { return d.key === k; })[0]; }
+
+  function audChanged() {
+    var t = audType();
+    $('pickers').style.display = t === 'upcoming' ? 'none' : '';
+    $('slot').style.display = t === 'slot' ? '' : 'none';
+    refresh();
+  }
+
+  function fillSlots() {
+    var d = currentDay();
+    $('slot').innerHTML = d ? d.slots.map(function (s) { return '<option value="' + s.id + '">' + esc(s.label) + ' (' + s.signups + ' sign-ups)</option>'; }).join('') : '';
+  }
+
+  function audience() {
+    var t = audType();
+    return { type: t, dayKey: $('day').value, slotId: $('slot').value };
+  }
+
+  function whenText() {
+    var t = audType(), d = currentDay();
+    if (t === 'upcoming' || !d) return 'upcoming games';
+    if (t === 'slot') { var s = d.slots.filter(function (x) { return x.id === $('slot').value; })[0]; return d.short + (s ? ' (' + s.time + ')' : ''); }
+    return d.short;
+  }
+
+  function tpl(kind) {
+    var w = whenText();
+    var T = {
+      rain: ['CANCELLED: Challenger games ' + w, 'Due to the weather, Challenger games on ' + w + ' are CANCELLED. Please do not come to the field. Thank you for volunteering, we hope to see you next time!'],
+      field: ['CANCELLED: Challenger games ' + w + ' (field conditions)', 'Because of field conditions, Challenger games on ' + w + ' are CANCELLED. Please do not come to the field. Thank you for your flexibility!'],
+      time: ['Time change: Challenger games ' + w, 'Heads up: the Buddy time for ' + w + ' has changed to ____. Please reply if you can no longer make it. Thank you!'],
+      thanks: ['Thank you, Buddies!', 'Thank you so much for being a Buddy for our Challenger athletes! You made a real difference for the players and families.']
+    }[kind];
+    $('subject').value = T[0];
+    $('message').value = T[1];
+    if (kind === 'rain' || kind === 'field') { if (audType() !== 'upcoming') $('markCancelled').checked = true; }
+    $('message').focus();
+  }
+
+  function refresh() {
+    $('preview').textContent = 'Counting recipients…';
+    google.script.run.withSuccessHandler(function (p) {
+      var parts = [];
+      if ($('chEmail').checked) parts.push('<b>' + p.emails + '</b> email address' + (p.emails === 1 ? '' : 'es'));
+      if ($('chSms').checked) parts.push('<b>' + p.texts + '</b> cell number' + (p.texts === 1 ? '' : 's'));
+      $('preview').innerHTML = p.signups ? 'Will send to ' + (parts.join(' and ') || 'nobody (pick email or text)') + ' from ' + p.signups + ' sign-up' + (p.signups === 1 ? '' : 's') + '.' : 'No one is signed up for this selection.';
+      if (p.signups && $('chEmail').checked && p.emails > p.quota) {
+        $('preview').innerHTML += '<br><b style="color:#B01A22">Heads up:</b> only ' + p.quota + ' emails are left today, so ' + (p.emails - p.quota) +
+          ' people won\'t get the email. They\'ll be listed after sending' + (OPT.smsReady ? '; texts still go to everyone who opted in.' : '.');
+      }
+    }).withFailureHandler(function (e) { $('preview').textContent = errMsg(e); }).previewBroadcast(audience());
+    resetSend();
+  }
+
+  function resetSend() { var b = $('send'); if (b) { b.dataset.confirm = ''; b.textContent = 'Send'; b.className = 'btn'; } }
+
+  function send() {
+    $('err').style.display = 'none';
+    var b = $('send');
+    if (!$('message').value.trim()) { $('err').textContent = 'Please write a message.'; $('err').style.display = 'block'; return; }
+    if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Click again to send now'; b.className = 'btn red'; return; }
+    b.disabled = true; b.textContent = 'Sending…';
+    google.script.run.withSuccessHandler(function (r) {
+      $('app').innerHTML = '<div class="done"><b>Sent.</b> ' + r.emails + ' email(s) and ' + r.texts + ' text(s).' +
+        (r.problems.length ? '<br><br><b>Problems:</b><br>' + r.problems.map(esc).join('<br>') : '') +
+        '</div><p class="muted">Logged on the Broadcast Log tab.</p><div class="actions"><button class="btn" onclick="google.script.host.close()">Close</button></div>';
+    }).withFailureHandler(function (e) {
+      b.disabled = false; resetSend();
+      $('err').textContent = errMsg(e); $('err').style.display = 'block';
+    }).sendBroadcast({
+      audience: audience(), subject: $('subject').value, message: $('message').value,
+      email: $('chEmail').checked, sms: $('chSms').checked,
+      markCancelled: audType() !== 'upcoming' && $('markCancelled').checked
+    });
+  }
+</script>
+</body>
+</html>
