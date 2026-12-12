@@ -223,8 +223,20 @@
     </div>
   </section>
 
-  <div class="credit">Code &copy; Corey J. Ruff 2026 &middot; Coordinator page v1.0</div>
+  <div class="credit">Code &copy; Corey J. Ruff 2026 &middot; Coordinator page v1.1</div>
 </main>
+
+<!-- Yes/No dialog (replaces the browser's confirm box) -->
+<div class="overlay" id="askOverlay">
+  <div class="modal">
+    <h2 id="askTitle"></h2>
+    <div id="askBody"></div>
+    <div class="actions">
+      <button class="ghost" id="askNo">Cancel</button>
+      <button class="btn" id="askYes">OK</button>
+    </div>
+  </div>
+</div>
 
 <!-- Remove sign-up dialog -->
 <div class="overlay" id="rmOverlay" onclick="if(event.target===this)closeRm()">
@@ -250,6 +262,21 @@ var D = null, DEF = null, rmTarget = null, extraDates = [], skip = {};
 function $(id) { return document.getElementById(id); }
 function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function say(id, text, kind) { var el = $(id); el.textContent = text || ''; el.className = 'msg' + (text ? ' show ' + (kind || 'ok') : ''); }
+
+/** A yes/no box styled like the page. Resolves true for yes. */
+function ask(title, html, yesText, red) {
+  return new Promise(function (resolve) {
+    $('askTitle').textContent = title;
+    $('askBody').innerHTML = html;
+    $('askYes').textContent = yesText || 'OK';
+    $('askYes').className = 'btn' + (red ? ' red' : '');
+    $('askOverlay').className = 'overlay show';
+    function done(v) { $('askOverlay').className = 'overlay'; $('askYes').onclick = $('askNo').onclick = null; resolve(v); }
+    $('askYes').onclick = function () { done(true); };
+    $('askNo').onclick = function () { done(false); };
+    $('askYes').focus();
+  });
+}
 
 /** google.script.run as a Promise. */
 function call(fn) {
@@ -424,7 +451,11 @@ function sendMsg() {
   var p = { audience: audObj(), subject: $('mSubj').value, message: $('mBody').value, email: $('mEmail').checked, sms: $('mSms').checked, markCancelled: $('mCancel').checked };
   if (!p.message.trim()) return say('mMsg', 'Please write a message.', 'err');
   if (!p.email && !p.sms) return say('mMsg', 'Choose email, text, or both.', 'err');
-  if (!confirm('Send this message to: ' + $('mAud').options[$('mAud').selectedIndex].text + '?')) return;
+  var ch = [p.email ? 'email' : '', p.sms ? 'text' : ''].filter(String).join(' and ');
+  ask('Send this message?', '<p>To: <b>' + esc($('mAud').options[$('mAud').selectedIndex].text) + '</b><br>By: ' + ch + '</p>' +
+    '<p class="muted">' + esc($('mPreview').textContent) + '</p>' +
+    (p.markCancelled ? '<p><b>This will also mark it Cancelled on the public page.</b></p>' : ''), 'Send', true).then(function (yes) {
+  if (!yes) return;
   $('mSend').disabled = true;
   call('adminSendMessage', p).then(function (r) {
     say('mMsg', 'Sent ' + r.emails + ' email(s)' + (p.sms ? ' and ' + r.texts + ' text(s)' : '') + '.' +
@@ -433,6 +464,7 @@ function sendMsg() {
     $('mSend').disabled = false;
     if (p.markCancelled) load();
   }).catch(function (e) { $('mSend').disabled = false; say('mMsg', e.message, 'err'); });
+  });
 }
 
 /* ---------- Season ---------- */
@@ -496,13 +528,17 @@ function createSeason() {
   };
   if (!dates.length) return say('nsMsg', 'Pick at least one game date.', 'err');
   if (!times.length) return say('nsMsg', 'Enter at least one time slot.', 'err');
-  if (!confirm((adding ? 'Add ' : 'Create the season with ') + dates.length + ' date(s) × ' + times.length + ' time slot(s)?')) return;
+  ask(adding ? 'Add these dates?' : 'Create this season?',
+    '<p><b>' + dates.length + '</b> game date(s) × <b>' + times.length + '</b> time slot(s) = <b>' + (dates.length * times.length) + '</b> slots.</p>' +
+    '<p class="muted">' + dates.map(nice).join(', ') + '</p>', adding ? 'Add dates' : 'Create season').then(function (yes) {
+  if (!yes) return;
   $('nsGo').disabled = true;
   call('adminCreateSeason', p).then(function (r) {
     $('nsGo').disabled = false;
     extraDates = []; skip = {}; $('nsFirst').value = ''; $('nsLast').value = ''; genDates();
     load().then(loadSeason).then(function () { say('nsMsg', 'Done: added ' + r.added + ' time slots across ' + r.dates + ' date(s). They are on the Sign-ups tab.'); });
   }).catch(function (e) { $('nsGo').disabled = false; say('nsMsg', e.message, 'err'); });
+  });
 }
 
 function archive() {
