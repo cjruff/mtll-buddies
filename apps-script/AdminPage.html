@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<!-- MTLL Challenger Buddies coordinator page · Code © Corey J. Ruff -->
+<style>
+  :root {
+    --navy: #2B3187; --navy-dk: #1f2466; --red: #D3202A; --red-dk: #B01A22;
+    --ink: #1d1d2b; --muted: #5f6272; --line: #d9dbe6; --bg: #f3f4f8; --card: #fff;
+    --soft: #eef0fa; --ok: #1e7a46; --okbg: #e7f5ec; --warn: #9a5b00; --warnbg: #fff6e5;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: var(--navy); }
+  button, select, input, textarea { font: inherit; }
+  button { cursor: pointer; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 0 14px 60px; }
+
+  header { background: var(--navy); color: #fff; }
+  .head-in { max-width: 1000px; margin: 0 auto; padding: 14px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 20px; }
+  header .who { font-size: 13px; color: #d5d8f5; }
+  nav { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .nav-in { max-width: 1000px; margin: 0 auto; display: flex; }
+  nav button { flex: 1; max-width: 200px; background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 10px; font-weight: 700; color: var(--muted); }
+  nav button.on { color: var(--navy); border-bottom-color: var(--red); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-top: 16px; }
+  .card h2 { margin: 0 0 6px; font-size: 18px; color: var(--navy); }
+  .card p.sub { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  .switch { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; }
+  .switch input { width: 18px; height: 18px; }
+  .links { font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; }
+  .muted { color: var(--muted); font-size: 13px; }
+
+  .btn { border: 0; border-radius: 6px; padding: 9px 16px; font-weight: 700; background: var(--navy); color: #fff; }
+  .btn:hover { background: var(--navy-dk); }
+  .btn.red { background: var(--red); } .btn.red:hover { background: var(--red-dk); }
+  .btn[disabled] { background: #c9cad3; cursor: default; }
+  .ghost { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 11px; font-weight: 600; font-size: 13px; color: var(--ink); }
+  .ghost:hover { background: var(--soft); }
+  .ghost.danger { color: var(--red-dk); border-color: #f1c3c6; }
+  .ghost.danger:hover { background: #fde8e9; }
+
+  .day { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-top: 14px; overflow: hidden; }
+  .day.past { opacity: .7; }
+  .day-head { background: var(--navy); color: #fff; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }
+  .day-head .d { font-weight: 700; font-size: 16px; }
+  .day-head .l { color: #d5d8f5; font-size: 14px; }
+  .day-head .ghost { background: transparent; color: #fff; border-color: #6d73b8; }
+  .day-head .ghost:hover { background: var(--navy-dk); }
+  .slot { border-top: 1px solid var(--line); padding: 12px 14px; }
+  .slot:first-of-type { border-top: 0; }
+  .slot-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+  .slot-title { font-weight: 700; color: var(--navy); }
+  .slot-title .fill { font-weight: 600; color: var(--muted); font-size: 13px; margin-left: 6px; }
+  .slot-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+  .slot-ctl select, .slot-ctl input { padding: 5px 6px; border: 1px solid #c3c6d4; border-radius: 6px; font-size: 13px; }
+  .slot-ctl input[type=number] { width: 70px; padding: 5px 6px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; vertical-align: 1px; }
+  .tag.Cancelled { background: #fde8e9; color: var(--red-dk); }
+  .tag.Closed { background: #eceef3; color: var(--muted); }
+  .tag.text { background: var(--okbg); color: var(--ok); }
+
+  table.people { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+  table.people th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 700; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); }
+  table.people td { padding: 8px 8px 8px 0; border-bottom: 1px dashed #e3e5ee; vertical-align: top; }
+  table.people tr:last-child td { border-bottom: 0; }
+  .p-name { font-weight: 700; color: var(--navy-dk); }
+  .qty { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--red); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
+  .p-comment { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .p-contact a { text-decoration: none; overflow-wrap: anywhere; }
+  .p-act { white-space: nowrap; text-align: right; }
+  .p-act .ghost { margin-left: 4px; }
+  .empty { color: var(--muted); font-style: italic; font-size: 13px; margin-top: 8px; }
+
+  label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 4px; }
+  label .hint { font-weight: 400; color: var(--muted); font-size: 12px; }
+  input[type=text], input[type=number], input[type=date], select.full, textarea { width: 100%; padding: 9px 10px; border: 1px solid #c3c6d4; border-radius: 6px; background: #fff; }
+  textarea { min-height: 110px; resize: vertical; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .times .t { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+  .times .t input { width: 120px; }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: 14px; margin-top: 10px; }
+  .check input { margin-top: 3px; }
+  .check.off { color: var(--muted); }
+  .datelist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .datelist label { margin: 0; font-weight: 600; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); }
+  .datelist label.no { background: #fff; color: var(--muted); text-decoration: line-through; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 16px; }
+  .preview { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--soft); font-size: 14px; }
+
+  .msg { padding: 10px 12px; border-radius: 8px; margin-top: 12px; font-size: 14px; display: none; white-space: pre-line; }
+  .msg.show { display: block; }
+  .msg.err { background: #fde8e9; color: var(--red-dk); }
+  .msg.ok { background: var(--okbg); color: #1e5e3a; }
+  .msg.warn { background: var(--warnbg); color: var(--warn); }
+  .loading { padding: 40px; text-align: center; color: var(--muted); }
+
+  .overlay { position: fixed; inset: 0; background: rgba(20,22,45,.55); display: none; align-items: flex-start; justify-content: center; padding: 40px 12px; z-index: 20; overflow-y: auto; }
+  .overlay.show { display: flex; }
+  .modal { background: #fff; border-radius: 12px; width: 100%; max-width: 460px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .modal h2 { margin: 0 0 8px; font-size: 18px; color: var(--navy); }
+
+  .credit { text-align: center; color: var(--muted); font-size: 12px; margin-top: 40px; }
+
+  @media (max-width: 700px) {
+    input, select, textarea { font-size: 16px !important; }
+    .row2 { grid-template-columns: 1fr; }
+    table.people thead { display: none; }
+    table.people, table.people tbody, table.people tr, table.people td { display: block; width: 100%; }
+    table.people tr { border-bottom: 1px dashed #e3e5ee; padding: 8px 0; }
+    table.people td { border: 0; padding: 2px 0; }
+    .p-act { text-align: left; margin-top: 6px; }
+    .p-act .ghost { margin: 0 6px 0 0; }
+  }
+</style>
+</head>
+<body>
+<header><div class="head-in">
+  <h1>MTLL Buddies · Coordinator</h1>
+  <span class="who" id="who"></span>
+</div></header>
+<nav><div class="nav-in">
+  <button id="tab-signups" class="on" onclick="show('signups')">Sign-ups</button>
+  <button id="tab-message" onclick="show('message')">Message</button>
+  <button id="tab-season" onclick="show('season')">Season</button>
+</div></nav>
+
+<main class="wrap">
+
+  <!-- ===================== SIGN-UPS ===================== -->
+  <section id="v-signups">
+    <div class="card">
+      <h2 id="seasonName">Loading…</h2>
+      <div class="bar">
+        <label class="switch"><input type="checkbox" id="swOpen" onchange="setOpen(this.checked)"> Sign-ups open</label>
+        <label class="switch"><input type="checkbox" id="swRem" onchange="setRem(this.checked)"> <span id="remLabel">Reminder emails</span></label>
+        <label class="switch" style="font-weight:400"><input type="checkbox" id="swPast" onchange="load()"> Show past dates</label>
+        <button class="ghost" onclick="load()">Refresh</button>
+      </div>
+      <div class="links" id="links"></div>
+      <div class="msg" id="topMsg"></div>
+    </div>
+    <div id="days"><div class="loading">Loading sign-ups…</div></div>
+  </section>
+
+  <!-- ===================== MESSAGE ===================== -->
+  <section id="v-message" hidden>
+    <div class="card">
+      <h2>Send a message</h2>
+      <p class="sub">Email (and text, once texting is set up) the volunteers who are signed up.</p>
+      <label for="mAud">Who should get it?</label>
+      <select id="mAud" class="full" onchange="audChanged()"></select>
+      <div class="preview" id="mPreview">…</div>
+      <label for="mSubj">Subject <span class="hint">(email only)</span></label>
+      <input type="text" id="mSubj" maxlength="120" placeholder="Game update">
+      <label for="mBody">Message</label>
+      <textarea id="mBody" maxlength="2000" placeholder="Today's game is cancelled due to rain. See you next Sunday!"></textarea>
+      <label class="check"><input type="checkbox" id="mEmail" checked> Email</label>
+      <label class="check" id="mSmsRow"><input type="checkbox" id="mSms"> <span id="mSmsLabel">Text message</span></label>
+      <label class="check" id="mCancelRow"><input type="checkbox" id="mCancel"> Also mark this date/slot <b>Cancelled</b> on the public page</label>
+      <div class="msg" id="mMsg"></div>
+      <div class="actions"><button class="btn red" id="mSend" onclick="sendMsg()">Send</button></div>
+    </div>
+  </section>
+
+  <!-- ===================== SEASON ===================== -->
+  <section id="v-season" hidden>
+    <div class="card" id="archiveCard">
+      <h2>End of season: archive</h2>
+      <p class="sub">Copies every date and sign-up (with contact info) to a new <b>Archive</b> tab in the Google Sheet, then clears the
+        schedule so you can start fresh. It also closes sign-ups and turns reminders off. Nothing is deleted.</p>
+      <label for="arConfirm">Type <b>ARCHIVE</b> to confirm</label>
+      <input type="text" id="arConfirm" autocomplete="off" style="max-width:220px;text-transform:uppercase">
+      <div class="msg" id="arMsg"></div>
+      <div class="actions"><button class="btn red" onclick="archive()">Archive this season</button></div>
+    </div>
+
+    <div class="card">
+      <h2 id="nsTitle">Start a new season</h2>
+      <p class="sub" id="nsSub">Enter the details once. Every game date gets the same time slots.</p>
+      <div id="nsMode"></div>
+      <div id="nsNames">
+        <div class="row2">
+          <div><label for="nsSeason">Season name <span class="hint">(names the archive tab later)</span></label>
+            <input type="text" id="nsSeason" maxlength="60"></div>
+          <div><label for="nsPageTitle">Page title <span class="hint">(big heading on the sign-up page)</span></label>
+            <input type="text" id="nsPageTitle" maxlength="120"></div>
+        </div>
+      </div>
+      <div class="row2">
+        <div><label for="nsLoc">Location</label><input type="text" id="nsLoc" maxlength="80"></div>
+        <div><label for="nsAddr">Address</label><input type="text" id="nsAddr" maxlength="120"></div>
+        <div><label for="nsRole">Role name</label><input type="text" id="nsRole" maxlength="40"></div>
+        <div><label for="nsCap">Buddies per time slot</label><input type="number" id="nsCap" min="1" max="999"></div>
+      </div>
+      <label>Time slots <span class="hint">(like 11:45am to 1:00pm)</span></label>
+      <div class="times" id="nsTimes"></div>
+      <button class="ghost" style="margin-top:8px" onclick="addTime()">+ Add a time slot</button>
+
+      <label>Game dates</label>
+      <div class="row2">
+        <div><label for="nsFirst" style="font-weight:400;margin-top:0">First game</label><input type="date" id="nsFirst" onchange="genDates()"></div>
+        <div><label for="nsLast" style="font-weight:400;margin-top:0">Last game</label><input type="date" id="nsLast" onchange="genDates()"></div>
+      </div>
+      <div class="muted" style="margin-top:6px">Every week from the first game to the last. Tap a date to skip it (holidays, field closures).</div>
+      <div class="datelist" id="nsDates"></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+        <input type="date" id="nsExtra" style="max-width:190px"> <button class="ghost" onclick="addExtra()">+ Add a single date</button>
+      </div>
+
+      <div id="nsOpts">
+        <label class="check"><input type="checkbox" id="nsOpen" checked> Open sign-ups right away</label>
+        <label class="check"><input type="checkbox" id="nsRem" checked> Turn on reminder emails</label>
+      </div>
+      <div class="msg" id="nsMsg"></div>
+      <div class="actions"><button class="btn" id="nsGo" onclick="createSeason()">Create season</button></div>
+    </div>
+  </section>
+
+  <div class="credit">Code &copy; Corey J. Ruff 2026 &middot; Coordinator page v1.0</div>
+</main>
+
+<!-- Remove sign-up dialog -->
+<div class="overlay" id="rmOverlay" onclick="if(event.target===this)closeRm()">
+  <div class="modal">
+    <h2>Remove this sign-up?</h2>
+    <div id="rmWho"></div>
+    <label class="check"><input type="checkbox" id="rmNotify" onchange="$('rmNoteWrap').hidden=!this.checked"> Email them to let them know</label>
+    <div id="rmNoteWrap" hidden>
+      <label for="rmNote">Add a note <span class="hint">(optional)</span></label>
+      <textarea id="rmNote" maxlength="1000" style="min-height:70px"></textarea>
+    </div>
+    <div class="msg" id="rmMsg"></div>
+    <div class="actions">
+      <button class="ghost" onclick="closeRm()">Keep it</button>
+      <button class="btn red" id="rmGo" onclick="doRemove()">Remove</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var D = null, DEF = null, rmTarget = null, extraDates = [], skip = {};
+
+function $(id) { return document.getElementById(id); }
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function say(id, text, kind) { var el = $(id); el.textContent = text || ''; el.className = 'msg' + (text ? ' show ' + (kind || 'ok') : ''); }
+
+/** google.script.run as a Promise. */
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) {
+      var m = (e && e.message) || String(e);
+      if (/authoriz|permission|PERMISSION_DENIED|server error/i.test(m)) {
+        m += '\n\nIf you are signed in to more than one Google account, open this page in a private window (or its own Chrome profile) signed in to only the coordinator account.';
+      }
+      reject(new Error(m));
+    });
+    r[fn].apply(r, args);
+  });
+}
+
+function show(v) {
+  ['signups', 'message', 'season'].forEach(function (k) {
+    $('v-' + k).hidden = k !== v;
+    $('tab-' + k).className = k === v ? 'on' : '';
+  });
+  if (v === 'message') buildAudience();
+  if (v === 'season') loadSeason();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Sign-ups ---------- */
+
+function load() {
+  return call('adminGetData', $('swPast').checked).then(function (d) {
+    D = d;
+    $('who').textContent = d.me ? 'Signed in as ' + d.me : '';
+    $('seasonName').textContent = d.season || 'Current season';
+    $('swOpen').checked = d.signupsOpen;
+    $('swRem').checked = d.remindersOn;
+    $('remLabel').textContent = 'Reminder emails (' + d.reminderDays + ' days before)';
+    var links = [];
+    if (d.publicUrl) links.push('<a href="' + esc(d.publicUrl) + '" target="_blank">Public sign-up page ↗</a>');
+    links.push('<a href="' + esc(d.sheetUrl) + '" target="_blank">Google Sheet ↗</a>');
+    links.push('<span class="muted">' + d.totals.people + ' volunteers across ' + d.totals.slots + ' slots' +
+      (d.cancelledCount ? ' · ' + d.cancelledCount + ' cancelled by volunteers' : '') +
+      ' · ' + d.emailQuota + ' emails left today</span>');
+    $('links').innerHTML = links.join('');
+    renderDays();
+  }).catch(function (e) { $('days').innerHTML = ''; say('topMsg', e.message, 'err'); });
+}
+
+function renderDays() {
+  if (!D.days.length) {
+    $('days').innerHTML = '<div class="card"><p class="sub" style="margin:0">' +
+      (D.hasSlots ? 'No upcoming dates.' + (D.pastHidden ? ' Check “Show past dates” to see the ' + D.pastHidden + ' earlier date(s).' : '')
+                  : 'No game dates yet. Use the <a href="#" onclick="show(\'season\');return false">Season</a> tab to set up the season.') +
+      '</p></div>';
+    return;
+  }
+  $('days').innerHTML = D.days.map(function (d) {
+    return '<div class="day' + (d.past ? ' past' : '') + '">' +
+      '<div class="day-head"><div><span class="d">' + esc(d.weekday + ' ' + d.date) + '</span> <span class="l">· ' + esc(d.location) + '</span></div>' +
+      '<button class="ghost" onclick="msgTo(\'date\',\'' + d.key + '\')">Message this date</button></div>' +
+      d.slots.map(slotHtml).join('') + '</div>';
+  }).join('');
+}
+
+function slotHtml(s) {
+  var opts = ['Open', 'Closed', 'Cancelled'].map(function (o) { return '<option' + (o === s.status ? ' selected' : '') + '>' + o + '</option>'; }).join('');
+  var people = s.signups.length ? '<table class="people"><thead><tr><th>Volunteer</th><th>Contact</th><th>Signed up</th><th></th></tr></thead><tbody>' +
+    s.signups.map(function (p) {
+      var cellDigits = p.cell.replace(/\D/g, '');
+      return '<tr><td><span class="p-name">' + esc(p.name) + '</span><span class="qty">' + p.qty + '</span>' +
+        (p.comment ? '<div class="p-comment">' + esc(p.comment) + '</div>' : '') + '</td>' +
+        '<td class="p-contact"><a href="mailto:' + esc(p.email) + '">' + esc(p.email) + '</a><br>' +
+        (cellDigits ? '<a href="tel:' + cellDigits + '">' + esc(p.cell) + '</a> ' : '') +
+        (p.textsOk ? '<span class="tag text">texts OK</span>' : '') + '</td>' +
+        '<td class="muted">' + esc(p.submitted) + '</td>' +
+        '<td class="p-act"><button class="ghost" onclick="msgTo(\'person\',\'' + esc(p.id) + '\')">Message</button>' +
+        (p.id ? '<button class="ghost danger" onclick="openRm(\'' + esc(p.id) + '\')">Remove</button>' : '') + '</td></tr>';
+    }).join('') + '</tbody></table>' : '<div class="empty">No one signed up yet.</div>';
+  return '<div class="slot"><div class="slot-head">' +
+    '<div class="slot-title">' + esc(s.start + '–' + s.end) + ' · ' + esc(s.role) +
+    (s.status !== 'Open' ? ' <span class="tag ' + s.status + '">' + s.status + '</span>' : '') +
+    '<span class="fill">' + s.filled + ' of ' + s.capacity + ' filled</span></div>' +
+    '<div class="slot-ctl">' +
+    '<select aria-label="Slot status" onchange="slotSet(\'' + s.id + '\',{status:this.value})">' + opts + '</select>' +
+    '<span>Spots</span><input type="number" min="0" max="999" value="' + s.capacity + '" aria-label="Spots" onchange="slotSet(\'' + s.id + '\',{capacity:this.value})">' +
+    '<button class="ghost" onclick="msgTo(\'slot\',\'' + s.id + '\')">Message slot</button>' +
+    '</div></div>' + people + '</div>';
+}
+
+function setOpen(on) {
+  call('adminSetSignupsOpen', on).then(function () { say('topMsg', on ? 'Sign-ups are open.' : 'Sign-ups are closed. The page still shows, but without Sign Up buttons.'); })
+    .catch(function (e) { $('swOpen').checked = !on; say('topMsg', e.message, 'err'); });
+}
+function setRem(on) {
+  call('adminSetReminders', on).then(function (r) { $('swRem').checked = r.on; say('topMsg', r.on ? 'Reminder emails are on.' : 'Reminder emails are off.'); })
+    .catch(function (e) { $('swRem').checked = !on; say('topMsg', e.message, 'err'); });
+}
+function slotSet(id, changes) {
+  call('adminUpdateSlot', id, changes).then(function () { say('topMsg', 'Saved.'); return load(); })
+    .catch(function (e) { say('topMsg', e.message, 'err'); load(); });
+}
+
+function findPerson(id) {
+  var hit = null;
+  (D.days || []).forEach(function (d) { d.slots.forEach(function (s) { s.signups.forEach(function (p) { if (p.id === id) hit = { p: p, s: s, d: d }; }); }); });
+  return hit;
+}
+function openRm(id) {
+  var h = findPerson(id); if (!h) return;
+  rmTarget = id;
+  $('rmWho').innerHTML = '<p><b>' + esc(h.p.name) + '</b> (' + h.p.qty + ' volunteer' + (h.p.qty === 1 ? '' : 's') + ')<br>' +
+    esc(h.d.weekday + ' ' + h.d.date + ', ' + h.s.start + '–' + h.s.end) + '</p><p class="muted">This deletes the row from the Sheet and frees up the spots.</p>';
+  $('rmNotify').checked = false; $('rmNoteWrap').hidden = true; $('rmNote').value = '';
+  say('rmMsg', ''); $('rmGo').disabled = false;
+  $('rmOverlay').className = 'overlay show';
+}
+function closeRm() { $('rmOverlay').className = 'overlay'; rmTarget = null; }
+function doRemove() {
+  $('rmGo').disabled = true;
+  call('adminDeleteSignup', rmTarget, $('rmNotify').checked, $('rmNote').value).then(function (r) {
+    closeRm();
+    say('topMsg', 'Removed.' + ($('rmNotify').checked ? (r.emailed ? ' They were emailed.' : ' The email could not be sent.') : ''), r.emailed || !$('rmNotify').checked ? 'ok' : 'warn');
+    load();
+  }).catch(function (e) { $('rmGo').disabled = false; say('rmMsg', e.message, 'err'); });
+}
+
+/* ---------- Messages ---------- */
+
+var pendingAud = null;
+function msgTo(type, key) { pendingAud = type + ':' + key; show('message'); }
+
+function buildAudience() {
+  if (!D) return;
+  var o = ['<option value="upcoming:">Everyone on upcoming dates</option>'];
+  D.days.filter(function (d) { return !d.past; }).forEach(function (d) {
+    o.push('<optgroup label="' + esc(d.weekday + ' ' + d.date) + '">');
+    o.push('<option value="date:' + d.key + '">All of ' + esc(d.weekday + ' ' + d.date) + '</option>');
+    d.slots.forEach(function (s) { o.push('<option value="slot:' + s.id + '">' + esc(s.start + '–' + s.end + ' only') + '</option>'); });
+    o.push('</optgroup>');
+  });
+  if (pendingAud && pendingAud.indexOf('person:') === 0) {
+    var h = findPerson(pendingAud.slice(7));
+    if (h) o.push('<option value="' + esc(pendingAud) + '">Just ' + esc(h.p.name) + ' (' + esc(h.d.weekday + ' ' + h.d.date + ', ' + h.s.start) + ')</option>');
+  }
+  $('mAud').innerHTML = o.join('');
+  if (pendingAud) $('mAud').value = pendingAud;
+  if (!$('mAud').value) $('mAud').selectedIndex = 0;
+  pendingAud = null;
+  $('mSms').disabled = !D.smsReady;
+  if (!D.smsReady) $('mSms').checked = false;
+  $('mSmsRow').className = 'check' + (D.smsReady ? '' : ' off');
+  $('mSmsLabel').textContent = D.smsReady ? 'Text message (to people who said texts are OK)' : 'Text message (turns on once Twilio texting is set up)';
+  say('mMsg', '');
+  audChanged();
+}
+
+function audObj() {
+  var v = $('mAud').value, i = v.indexOf(':'), t = v.slice(0, i), k = v.slice(i + 1);
+  return t === 'date' ? { type: 'date', dayKey: k } : t === 'slot' ? { type: 'slot', slotId: k } :
+    t === 'person' ? { type: 'person', signupId: k } : { type: 'upcoming' };
+}
+function audChanged() {
+  var a = audObj();
+  $('mCancelRow').hidden = !(a.type === 'date' || a.type === 'slot');
+  $('mCancel').checked = false;
+  $('mPreview').textContent = 'Counting…';
+  call('adminPreviewMessage', a).then(function (p) {
+    $('mPreview').textContent = p.signups ? p.signups + ' sign-up(s): ' + p.emails + ' email address(es)' +
+      (D.smsReady ? ', ' + p.texts + ' cell(s) OK to text' : '') + '. ' + p.quota + ' emails left today.' : 'No one is signed up for this yet.';
+  }).catch(function (e) { $('mPreview').textContent = e.message; });
+}
+function sendMsg() {
+  var p = { audience: audObj(), subject: $('mSubj').value, message: $('mBody').value, email: $('mEmail').checked, sms: $('mSms').checked, markCancelled: $('mCancel').checked };
+  if (!p.message.trim()) return say('mMsg', 'Please write a message.', 'err');
+  if (!p.email && !p.sms) return say('mMsg', 'Choose email, text, or both.', 'err');
+  if (!confirm('Send this message to: ' + $('mAud').options[$('mAud').selectedIndex].text + '?')) return;
+  $('mSend').disabled = true;
+  call('adminSendMessage', p).then(function (r) {
+    say('mMsg', 'Sent ' + r.emails + ' email(s)' + (p.sms ? ' and ' + r.texts + ' text(s)' : '') + '.' +
+      (r.problems.length ? '\n\nProblems:\n' + r.problems.join('\n') : ''), r.problems.length ? 'warn' : 'ok');
+    $('mBody').value = ''; $('mSubj').value = '';
+    $('mSend').disabled = false;
+    if (p.markCancelled) load();
+  }).catch(function (e) { $('mSend').disabled = false; say('mMsg', e.message, 'err'); });
+}
+
+/* ---------- Season ---------- */
+
+function loadSeason() {
+  return call('adminSeasonDefaults').then(function (d) {
+    DEF = d;
+    $('archiveCard').hidden = !d.hasSlots;
+    var adding = d.hasSlots;
+    $('nsTitle').textContent = adding ? 'Add dates to the current season' : 'Start a new season';
+    $('nsSub').textContent = adding
+      ? 'These dates are added to ' + (d.currentSeason || 'the current season') + '. To start a new season instead, archive this one first (above).'
+      : 'Enter the details once. Every game date gets the same time slots.';
+    $('nsNames').hidden = adding; $('nsOpts').hidden = adding;
+    $('nsGo').textContent = adding ? 'Add these dates' : 'Create season';
+    if (!adding) { $('nsSeason').value = d.seasonName; $('nsPageTitle').value = d.pageTitle; }
+    $('nsLoc').value = d.location; $('nsAddr').value = d.address; $('nsRole').value = d.role; $('nsCap').value = d.capacity;
+    $('nsTimes').innerHTML = '';
+    var t = d.slots.filter(function (x) { return x.start || x.end; });
+    (t.length ? t : [{ start: '', end: '' }]).forEach(function (x) { addTime(x.start, x.end); });
+    say('arMsg', ''); say('nsMsg', '');
+  }).catch(function (e) { say('nsMsg', e.message, 'err'); });
+}
+
+function addTime(start, end) {
+  var div = document.createElement('div'); div.className = 't';
+  div.innerHTML = '<input type="text" placeholder="11:45am" value="' + esc(start || '') + '"> to <input type="text" placeholder="1:00pm" value="' + esc(end || '') + '">' +
+    ' <button class="ghost danger" onclick="this.parentNode.remove()" aria-label="Remove time slot">✕</button>';
+  $('nsTimes').appendChild(div);
+}
+
+function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function parseYmd(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function nice(s) { var d = parseYmd(s); return d.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }); }
+
+function allDates() {
+  var out = [], a = parseYmd($('nsFirst').value), b = parseYmd($('nsLast').value) || a;
+  if (a) for (var d = new Date(a); d <= b && out.length < 60; d.setDate(d.getDate() + 7)) out.push(ymd(d));
+  extraDates.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+  return out.sort();
+}
+function genDates() {
+  var list = allDates();
+  $('nsDates').innerHTML = list.map(function (k) {
+    return '<label class="' + (skip[k] ? 'no' : '') + '"><input type="checkbox" ' + (skip[k] ? '' : 'checked') +
+      ' onchange="skip[\'' + k + '\']=!this.checked;genDates()">' + esc(nice(k)) + '</label>';
+  }).join('') || '<span class="muted">Pick the first game date to see the list.</span>';
+}
+function addExtra() { var v = $('nsExtra').value; if (v && extraDates.indexOf(v) < 0) { extraDates.push(v); delete skip[v]; } $('nsExtra').value = ''; genDates(); }
+
+function createSeason() {
+  var adding = DEF && DEF.hasSlots;
+  var times = Array.prototype.map.call($('nsTimes').querySelectorAll('.t'), function (t) {
+    var i = t.querySelectorAll('input'); return { start: i[0].value.trim(), end: i[1].value.trim() };
+  }).filter(function (x) { return x.start || x.end; });
+  var dates = allDates().filter(function (k) { return !skip[k]; });
+  var p = {
+    mode: adding ? 'add' : 'new', seasonName: $('nsSeason').value, pageTitle: $('nsPageTitle').value,
+    location: $('nsLoc').value, address: $('nsAddr').value, role: $('nsRole').value, capacity: $('nsCap').value,
+    slots: times, dates: dates, openNow: $('nsOpen').checked, reminders: $('nsRem').checked
+  };
+  if (!dates.length) return say('nsMsg', 'Pick at least one game date.', 'err');
+  if (!times.length) return say('nsMsg', 'Enter at least one time slot.', 'err');
+  if (!confirm((adding ? 'Add ' : 'Create the season with ') + dates.length + ' date(s) × ' + times.length + ' time slot(s)?')) return;
+  $('nsGo').disabled = true;
+  call('adminCreateSeason', p).then(function (r) {
+    $('nsGo').disabled = false;
+    extraDates = []; skip = {}; $('nsFirst').value = ''; $('nsLast').value = ''; genDates();
+    load().then(loadSeason).then(function () { say('nsMsg', 'Done: added ' + r.added + ' time slots across ' + r.dates + ' date(s). They are on the Sign-ups tab.'); });
+  }).catch(function (e) { $('nsGo').disabled = false; say('nsMsg', e.message, 'err'); });
+}
+
+function archive() {
+  if ($('arConfirm').value.trim().toUpperCase() !== 'ARCHIVE') return say('arMsg', 'Type ARCHIVE to confirm.', 'err');
+  call('adminArchiveSeason', 'ARCHIVE').then(function (r) {
+    $('arConfirm').value = '';
+    load().then(loadSeason).then(function () {
+      say('nsMsg', 'Archived ' + r.slots + ' slots and ' + r.signups + ' sign-ups to the “' + r.tab + '” tab. Sign-ups are closed and reminders are off. Set up the new season below.');
+    });
+  }).catch(function (e) { say('arMsg', e.message, 'err'); });
+}
+
+genDates();
+load();
+</script>
+</body>
+</html>

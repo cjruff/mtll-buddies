@@ -15,7 +15,7 @@ function onOpen() {
     .addItem('Send a broadcast…', 'showBroadcast')
     .addItem('Add game dates…', 'showAddDates')
     .addSeparator()
-    .addItem('Show sign-up page link', 'showPageLink')
+    .addItem('Show sign-up + coordinator page links', 'showPageLink')
     .addSeparator()
     .addItem('Turn reminders ON', 'enableReminders')
     .addItem('Turn reminders OFF', 'disableReminders')
@@ -78,8 +78,12 @@ function showPageLink() {
   body += app
     ? '<p style="color:#666"><b>Web app link</b> (the page talks to this behind the scenes; old links forward to the public page):<br>' + a(app) + '</p>'
     : '<p>The web app has not been deployed yet: <b>Deploy &gt; New deployment &gt; Web app</b>, then paste the link into <b>Settings &gt; Web App URL</b>.</p>';
+  const admin = adminUrl_(s);
+  body += admin
+    ? '<p><b>Coordinator page</b> (only the coordinator Google account can open it):<br>' + a(admin) + '</p>'
+    : '<p><b>No coordinator page yet.</b> See the README: deploy a second web app set to <b>Only myself</b>, then paste its link into <b>Settings &gt; Admin Page URL</b>.</p>';
   SpreadsheetApp.getUi().showModalDialog(
-    HtmlService.createHtmlOutput('<div style="font-family:Arial,sans-serif;font-size:14px;word-break:break-all">' + body + '</div>').setWidth(500).setHeight(240),
+    HtmlService.createHtmlOutput('<div style="font-family:Arial,sans-serif;font-size:14px;word-break:break-all">' + body + '</div>').setWidth(500).setHeight(320),
     'Sign-up page');
 }
 
@@ -180,12 +184,23 @@ function previewBroadcast(aud) {
   return { signups: r.rows.length, emails: r.emails.length, texts: r.texts.length, quota: MailApp.getRemainingDailyQuota() };
 }
 
-/** aud = {type:'upcoming'|'date'|'slot', dayKey, slotId} */
+/** aud = {type:'upcoming'|'date'|'slot'|'person', dayKey, slotId, signupId} */
 function recipients_(aud) {
   aud = aud || {};
   const today = dayKey_(new Date());
   const slots = loadSlots_();
   let ids;
+  if (aud.type === 'person') {
+    const rows = activeSignups_().filter(r => String(r['Signup ID']) === String(aud.signupId || '~'));
+    const out = { ids: [], rows: rows, emails: [], texts: [] };
+    rows.forEach(r => {
+      const e = String(r['Email'] || '').trim().toLowerCase();
+      if (e) out.emails.push(e);
+      const ph = String(r['Cell'] || '').replace(/\D/g, '');
+      if (ph.length >= 10 && yes_(r['Texts OK'])) out.texts.push(ph);
+    });
+    return out;
+  }
   if (aud.type === 'slot') ids = slots.filter(s => s.id === String(aud.slotId)).map(s => s.id);
   else if (aud.type === 'date') ids = slots.filter(s => s.dayKey === String(aud.dayKey)).map(s => s.id);
   else ids = slots.filter(s => s.dayKey >= today).map(s => s.id);
@@ -215,7 +230,7 @@ function sendBroadcast(p) {
   if (!r.rows.length) throw new Error('No one is signed up for that selection.');
 
   // Optionally mark the date/slot Cancelled on the public page first.
-  if (p.markCancelled && p.audience && p.audience.type !== 'upcoming') {
+  if (p.markCancelled && p.audience && (p.audience.type === 'date' || p.audience.type === 'slot')) {
     const sh = sheet_(TAB.SLOTS);
     const col = headerIndex_(sh)['Status'];
     const want = {}; r.ids.forEach(i => { want[i] = true; });
@@ -263,6 +278,10 @@ function sendBroadcast(p) {
 
 function audienceLabel_(aud) {
   aud = aud || {};
+  if (aud.type === 'person') {
+    const r = activeSignups_().filter(x => String(x['Signup ID']) === String(aud.signupId))[0];
+    return r ? String(r['Name']) + ' · ' + r['Slot'] : 'One volunteer';
+  }
   if (aud.type === 'slot') { const sl = findSlot_(aud.slotId); return sl ? slotLabel_(sl) : 'Slot ' + aud.slotId; }
   if (aud.type === 'date') return 'All slots on ' + aud.dayKey;
   return 'Everyone on upcoming dates';
@@ -299,10 +318,7 @@ function sendSms_(tw, phone, body) {
 
 function enableReminders() {
   requireAdmin_();
-  removeReminderTriggers_();
-  let hour = parseInt(getSettings_()['Reminder Hour'], 10);
-  if (!(hour >= 0 && hour <= 23)) hour = 18;
-  ScriptApp.newTrigger('runDailyReminders').timeBased().everyDays(1).atHour(hour).create();
+  const hour = startReminders_();
   const days = reminderDays_(getSettings_());
   alert_('Reminders are ON. Every day around ' + ((hour % 12) || 12) + (hour < 12 ? 'am' : 'pm') +
     ', everyone signed up for the date ' + days + ' day(s) ahead gets a reminder.');
@@ -333,6 +349,15 @@ function runDailyReminders(e) {
 function reminderDays_(s) {
   const n = parseInt(s['Reminder Days Before'], 10);
   return n >= 0 && n <= 14 ? n : 3;
+}
+
+/** Replace any reminder trigger with one daily trigger. Returns the hour it runs. */
+function startReminders_() {
+  removeReminderTriggers_();
+  let hour = parseInt(getSettings_()['Reminder Hour'], 10);
+  if (!(hour >= 0 && hour <= 23)) hour = 18;
+  ScriptApp.newTrigger('runDailyReminders').timeBased().everyDays(1).atHour(hour).create();
+  return hour;
 }
 
 function removeReminderTriggers_() {
@@ -495,6 +520,7 @@ function seedSampleSlots_(sh) {
 
 function SETTINGS_DEFAULTS_() {
   return [
+    ['Season Name', '', 'Short name for this season, e.g. Spring 2027. Used to name the archive tab at the end of the season.'],
     ['Page Title', 'MTLL Challenger Athlete Buddies ' + (new Date().getMonth() >= 6 ? new Date().getFullYear() + 1 : new Date().getFullYear()), 'Big heading at the top of the page'],
     ['Organization', 'MTLL Challenger', 'Small heading above the title; also the email sender name'],
     ['Description',
@@ -520,6 +546,7 @@ function SETTINGS_DEFAULTS_() {
     ['Text Reminders', 'No', 'Yes also texts reminders (only after texting is set up)'],
     ['Notify Me Of Cancellations', 'Yes', 'Email the coordinator when someone cancels'],
     ['Web App URL', '', 'Paste your web app link (ends in /exec) here after deploying'],
+    ['Admin Page URL', '', 'The coordinator page link: a second web app deployment set to "Only myself" (see README). Adds a Coordinator log-in link to the public page.'],
     ['Public Page URL', '', 'The GitHub Pages address (https://yourname.github.io/mtll-buddies/). This is the link people are given, and email change/cancel links point here.']
   ];
 }

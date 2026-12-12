@@ -4,8 +4,9 @@
  *
  * The sign-up page lives on GitHub Pages (Settings > Public Page URL). It talks
  * to this script through doPost(), which can ONLY call the functions listed in
- * PUBLIC_API_ below. Admin functions live in Admin.gs, run from the Sheet's
- * Buddies menu, and every one of them checks requireAdmin_() first.
+ * PUBLIC_API_ below. Admin functions live in Admin.gs (the Sheet's Buddies menu)
+ * and AdminWeb.gs (the coordinator web page), and every one of them checks
+ * requireAdmin_() first.
  *
  * Updating this file: Deploy > Manage deployments > pencil > Version: New version
  * > Deploy. (Keeps the same /exec link the page uses. Never "New deployment".)
@@ -30,6 +31,7 @@ const LOG_HEADERS    = ['Sent', 'Type', 'Audience', 'Channels', 'Subject', 'Mess
 /** Old links to the Google web app (including ?t= email shortcuts) forward to the GitHub page. */
 function doGet(e) {
   const params = (e && e.parameter) || {};
+  if (params.admin) return adminPage_();   // coordinator page (AdminWeb.gs); Google sign-in + requireAdmin_()
   const token = String(params.t || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
   let page = '';
   try { page = String(getSettings_()['Public Page URL'] || '').trim(); } catch (err) { /* setup not run yet */ }
@@ -126,6 +128,7 @@ function getPageData() {
     description: String(s['Description'] || ''),
     coordinator: String(s['Coordinator Name'] || ''),
     contactEmail: String(s['Coordinator Email'] || ''),
+    adminUrl: adminUrl_(s),
     signupsOpen: !no_(s['Sign-Ups Open']),
     tzLabel: Utilities.formatDate(new Date(), tz_(), 'z'),
     days: days
@@ -468,6 +471,13 @@ function webAppUrl_(s) {
 function publicUrl_(s) {
   const site = String((s || getSettings_())['Public Page URL'] || '').trim();
   return site || webAppUrl_(s);
+}
+
+/** The coordinator page link (Settings > Admin Page URL), with ?admin=1 added. */
+function adminUrl_(s) {
+  const u = String((s || getSettings_())['Admin Page URL'] || '').trim();
+  if (!/^https:\/\/script\.google\.com\//.test(u)) return '';
+  return /[?&]admin=/.test(u) ? u : u + (u.indexOf('?') >= 0 ? '&' : '?') + 'admin=1';
 }
 
 function manageUrl_(token, s) {
