@@ -36,6 +36,8 @@
   .byline .who { display: inline-flex; align-items: center; gap: 6px; }
   .desc { white-space: pre-line; color: #33364a; max-width: 70ch; }
   .desc.clamped { max-height: 7.3em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+  .desc a.tel { font-weight: 600; white-space: nowrap; }
+  .desc a.sms { text-decoration: none; margin-left: 4px; font-size: 14px; }
   .more { background: none; border: 0; color: var(--navy); padding: 4px 0; font-weight: 600; }
 
   /* Notices */
@@ -191,7 +193,7 @@
     <footer id="footer"></footer>
     <div class="credit">
       <img alt="" src="mascot.png">
-      <div>Code &copy; Corey J. Ruff 2026 &middot; <span title="Page version">v2.3</span></div>
+      <div>Code &copy; Corey J. Ruff 2026 &middot; <span title="Page version">v2.4</span></div>
       <a class="loginlink" id="loginLink" target="_blank" rel="noopener" hidden>🔒 Coordinator log-in</a>
     </div>
   </main>
@@ -304,6 +306,15 @@
     return ((p[0][0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
   }
   function $(id) { return document.getElementById(id); }
+
+  /** Make phone numbers in text tappable: the number calls, the 💬 starts a text. */
+  function linkPhones(text) {
+    return esc(text).replace(/(\(?\b\d{3}\)?[\s.\-]?\d{3}[\s.\-]\d{4})\b/g, function (m) {
+      var d = m.replace(/\D/g, '');
+      return '<a class="tel" href="tel:+1' + d + '">' + m + '</a>' +
+        '<a class="sms" href="sms:+1' + d + '" title="Send a text" aria-label="Text ' + m + '">💬</a>';
+    });
+  }
   function errMsg(e) { return (e && e.message ? e.message : String(e)).replace(/^Exception:\s*/, '').replace(/^Error:\s*/, ''); }
 
   function load() {
@@ -321,7 +332,7 @@
     if (d.coordinator) by += '<span class="who"><span class="avatar" style="width:24px;height:24px;font-size:10px">' + esc(initials(d.coordinator)) + '</span>' + esc(d.coordinator) + '</span>';
     if (d.contactEmail) by += '<a href="mailto:' + esc(d.contactEmail) + '">✉ Contact</a>';
     $('byline').innerHTML = by;
-    $('desc').textContent = d.description;
+    $('desc').innerHTML = linkPhones(d.description);
     setTimeout(function () {
       var el = $('desc');
       if (el.scrollHeight > el.clientHeight + 4) { $('moreBtn').hidden = false; }
